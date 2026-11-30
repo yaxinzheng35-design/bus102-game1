@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUS102 Game: Efficient or Effective?</title>
+<style>
+/* BUS102 Activity 1.1 live game. Instructor laptop = host; students join on phones with a room code.
+   Peer-to-peer (PeerJS / WebRTC). No accounts, no server of our own. */
+:root{--navy:#001e60;--red:#c00000;--teal:#0f9ed5;--green:#4ea72e;--mag:#a02b93;--orange:#e97132;--gold:#ffc000;
+  --bg:#f3f5fa;--ink:#111;--card:#fff;--muted:#5b6475}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:18px/1.45 "Times New Roman",Times,serif;-webkit-text-size-adjust:100%}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+header{background:var(--navy);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;justify-content:space-between}
+header b{font-size:20px}header span{opacity:.85;font-size:15px}
+main{max-width:1180px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:clamp(30px,4.4vw,52px);line-height:1.05;margin:.1em 0 .25em;color:var(--navy)}
+h2{font-size:clamp(22px,2.6vw,32px);margin:.2em 0;color:var(--navy)}
+.sub{color:var(--muted);margin:0 0 18px}
+.btn{background:var(--navy);color:#fff;padding:14px 26px;font-size:20px;font-weight:700;min-height:48px}
+.btn.alt{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btn.red{background:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border-radius:18px;padding:22px;box-shadow:0 2px 0 rgba(0,30,96,.08),0 8px 24px rgba(0,30,96,.08)}
+/* lobby */
+.lobby{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.code{font-size:clamp(64px,10vw,120px);font-weight:700;letter-spacing:.08em;color:var(--red);line-height:1}
+#qr{background:#fff;padding:10px;border-radius:12px;width:min(320px,100%);aspect-ratio:1}
+#qr svg{width:100%;height:100%;display:block}
+.url{word-break:break-all;color:var(--navy);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-height:46vh;overflow:auto}
+.chip{background:var(--navy);color:#fff;border-radius:999px;padding:5px 14px;font-size:17px;animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.count{font-size:28px;font-weight:700;color:var(--navy)}
+/* question (host) */
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{background:var(--navy);color:#fff;border-radius:999px;padding:6px 16px;font-weight:700;font-size:17px}
+.scen{font-size:clamp(22px,2.6vw,32px);line-height:1.3;margin:14px 0}
+.scen b{color:var(--navy)}
+.timer{height:14px;background:#dfe3ec;border-radius:99px;overflow:hidden;margin:6px 0 4px}
+.timer i{display:block;height:100%;background:var(--red);width:100%;transform-origin:left;}
+.tleft{font-weight:700;color:var(--red);font-size:22px;min-width:3ch;text-align:right}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.opt{border-radius:16px;color:#fff;padding:16px 18px;display:flex;align-items:center;gap:14px;font-size:clamp(20px,2.2vw,28px);font-weight:700;position:relative;min-height:84px}
+.opt .L{font-size:1.6em;width:1.3em;text-align:center}
+.opt .bar{position:absolute;left:0;bottom:0;height:8px;background:rgba(255,255,255,.75);border-radius:0 6px 6px 0;width:0;transition:width .8s ease}
+.opt .n{margin-left:auto;font-size:1.1em}
+.opt.win{outline:6px solid var(--gold);outline-offset:3px}
+.opt.lose{opacity:.35}
+.A{background:var(--teal)}.B{background:var(--green)}.C{background:var(--mag)}.D{background:var(--orange)}
+.why{margin-top:18px;border-left:8px solid var(--navy);background:#fff;border-radius:12px;padding:14px 18px;font-size:clamp(18px,1.9vw,23px)}
+.why .ans{font-weight:700;font-size:1.15em}
+.debate{color:var(--red);font-style:italic}
+.answered{font-size:22px;color:var(--navy);font-weight:700}
+/* leaderboard */
+.lb{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
+.lb li{display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:12px 18px;font-size:24px;animation:pop .4s ease both}
+.lb .rk{width:2ch;font-weight:700;color:var(--muted)}
+.lb .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .sc{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.lb li:nth-child(1){background:var(--gold)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:20px 0}
+.pod{width:min(30%,220px);text-align:center}
+.pod .blk{background:var(--navy);color:#fff;border-radius:14px 14px 0 0;font-size:40px;font-weight:700;display:flex;align-items:flex-start;justify-content:center;padding-top:10px}
+.pod .who{font-size:22px;font-weight:700;margin-bottom:6px;overflow-wrap:anywhere}
+/* player */
+.player main{max-width:560px}
+.join input{width:100%;font:inherit;font-size:22px;padding:14px;border:2px solid #b9c1d3;border-radius:12px;margin:6px 0 14px}
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.pbtns button{color:#fff;min-height:110px;font-size:22px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:18px}
+.pbtns button .L{font-size:44px;line-height:1}
+.pbtns button.picked{outline:5px solid var(--navy);outline-offset:3px}
+.pbtns button:disabled:not(.picked){opacity:.35}
+.pscen{font-size:18px;background:#fff;border-radius:12px;padding:12px 14px}
+.big{font-size:30px;font-weight:700;text-align:center;margin:26px 0 8px}
+.ok{color:var(--green)}.no{color:var(--red)}
+.status{font-size:14px;color:var(--muted);text-align:center;margin-top:18px}
+.msg{background:#fff3cd;border:2px solid var(--gold);border-radius:12px;padding:12px 14px;margin:10px 0}
+@media (max-width:760px){.lobby{grid-template-columns:1fr}.opts{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><b id="ttl">BUS102 · Efficient, Effective, Both… or Neither?</b><span id="hdr">Activity 1.1</span></header>
+<main id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+// ---------------- content ----------------
+const QUESTIONS = [
+  {org:'Grab', text:'To cut operating costs, Grab reduces the number of drivers available during peak hours. Costs fall, but customers wait 25 minutes and many cancel their rides.',
+   ans:0, why:['Efficient: fewer drivers → lower operating cost (less input).','Not effective: long waits and cancellations → the goal of serving customers is missed.'],
+   debate:'Debate: if customers cancel, is Grab really efficient in the long run?'},
+  {org:'Shopee', text:'Shopee spends heavily on vouchers and free delivery during its 9.9 sale. Sales jump significantly, but the campaign costs much more than budgeted.',
+   ans:1, why:['Effective: the sales goal is achieved.','Not efficient: it overspends – too many resources used to get the result.'],
+   debate:'Debate: is overspending acceptable if it wins new loyal customers?'},
+  {org:'DBS', text:'DBS introduces an AI chatbot that resolves common customer enquiries quickly, reduces call-centre workload and maintains customer satisfaction.',
+   ans:2, why:['Efficient: fewer staff hours per enquiry.','Effective: enquiries resolved and customers stay satisfied.'],
+   debate:'Digital tools can deliver both – a preview of “Management in the Digital Age”.'},
+  {org:'Bubble-tea outlet', text:'A bubble-tea outlet schedules too few staff to save on wages. Orders become slow, drinks are made wrongly and customers leave.',
+   ans:3, why:['Not efficient: wages are saved, but remakes, wasted ingredients and lost sales cost more.','Not effective: customers are not served well – the goal is missed.'],
+   debate:'Trap question! Cutting costs ≠ being efficient.'}
+];
+const OPTS = [['A','Efficient only'],['B','Effective only'],['C','Both'],['D','Neither']];
+const LIMIT = 20;           // seconds per question
+const REVEAL_S = 8, BOARD_S = 5;  // auto-advance pauses
+const DEFAULT_ROOM = 'TL02';
+const PREFIX = 'bus102-act11-';
+
+// ---------------- helpers ----------------
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const params = new URLSearchParams(location.search);
+function peerOptions(){
+  const o = {debug: 0, config: {iceServers: [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
+  if (params.get('ph')) { o.host = params.get('ph'); o.port = +(params.get('pp')||9000); o.path = params.get('ppath')||'/'; o.secure = params.get('ps')==='1'; }
+  return o;
+}
+function baseUrl(){ const u = new URL(location.href); u.search=''; u.hash=''; return u.toString(); }
+function keepParams(extra){
+  const u = new URL(baseUrl()); for (const k of ['ph','pp','ppath','ps']) if (params.get(k)) u.searchParams.set(k, params.get(k));
+  for (const [k,v] of Object.entries(extra||{})) u.searchParams.set(k,v); return u.toString();
+}
+function optTiles(q, counts, reveal){
+  const total = counts ? counts.reduce((a,b)=>a+b,0) : 0;
+  return OPTS.map(([L,lab],i)=>{
+    const cls = reveal ? (i===q.ans?'win':'lose') : '';
+    const n = counts ? `<span class="n">${counts[i]}</span>` : '';
+    const w = counts && total ? Math.round(counts[i]/total*100) : 0;
+    return `<div class="opt ${L} ${cls}"><span class="L">${L}</span><span>${lab}</span>${n}<span class="bar" style="width:${w}%"></span></div>`;
+  }).join('');
+}
+function points(correct, ms){ if(!correct) return 0; const f = Math.min(1, ms/(LIMIT*1000)); return Math.round(1000*(1-f/2)); }
+
+// =====================================================================
+// HOST
+// =====================================================================
+function host(roomCode){
+  document.body.className='host';
+  const S = {seen:new Set(), peer:null, code:'', players:new Map(), phase:'lobby', qi:-1, qStart:0, timer:null, counts:[0,0,0,0]};
+  app.innerHTML = `<div class="card"><h2>Starting the game room…</h2><p class="sub" id="hs">Connecting to the matchmaking server.</p></div>`;
+  function open(){
+    S.code = roomCode;
+    const peer = new Peer(PREFIX+S.code.toLowerCase(), peerOptions());
+    peer.on('open', () => { S.peer = peer; render(); });
+    peer.on('error', e => {
+      if (e.type==='unavailable-id'){ peer.destroy(); const el=$('#hs'); if(el) el.innerHTML='Room <b>'+esc(S.code)+'</b> is already open in another tab or window. Close it, wait 30 seconds and reload this page.'; return; }
+      if (!S.peer) { const el=$('#hs'); if(el) el.textContent='Could not reach the matchmaking server ('+e.type+'). Check the internet connection and reload.'; }
+      console.warn('host error', e.type);
+    });
+    peer.on('disconnected', () => { try{ peer.reconnect(); }catch(_){} });
+    peer.on('connection', conn => {
+      conn.on('data', d => onMsg(conn, d));
+      conn.on('close', () => { for (const p of S.players.values()) if (p.conn===conn){ p.conn=null; } if(S.phase==='lobby') render(); else updateAnswered(); });
+    });
+  }
+  function onMsg(conn, d){
+    if (!d || typeof d!=='object') return;
+    if (d.t==='join'){
+      const pid = String(d.pid||'').slice(0,40); let name = String(d.name||'').trim().slice(0,20) || 'Player';
+      let p = S.players.get(pid);
+      if (!p){
+        const taken = new Set([...S.players.values()].map(x=>x.name.toLowerCase()));
+        let base=name, k=2; while(taken.has(name.toLowerCase())) name = base+' '+(k++);
+        p = {pid, name, score:0, answers:{}, conn:null, last:null}; S.players.set(pid, p);
+      }
+      p.conn = conn; send(p);
+      if (S.phase==='lobby') render(); else updateAnswered();
+    }
+    if (d.t==='answer'){
+      const p = S.players.get(String(d.pid)); if (!p || S.phase!=='question' || d.q!==S.qi) return;
+      if (p.answers[S.qi]!==undefined) return;
+      const c = +d.c; if (!(c>=0 && c<4)) return;
+      const ms = Date.now()-S.qStart; const ok = c===QUESTIONS[S.qi].ans; const pts = points(ok, ms);
+      p.answers[S.qi] = {c, ms, pts}; p.score += pts; S.counts[c]++;
+      send(p); updateAnswered();
+      if (answeredCount() >= connectedCount() && connectedCount()>0) setTimeout(()=>{ if(S.phase==='question') reveal(); }, 600);
+    }
+  }
+  const connectedCount = () => [...S.players.values()].filter(p=>p.conn && p.conn.open).length;
+  const answeredCount = () => [...S.players.values()].filter(p=>p.answers[S.qi]!==undefined).length;
+  function ranking(){ return [...S.players.values()].sort((a,b)=>b.score-a.score || a.name.localeCompare(b.name)); }
+  function send(p){
+    if (!p.conn || !p.conn.open) return;
+    const rk = ranking(); const rank = rk.indexOf(p)+1;
+    const q = QUESTIONS[S.qi]; const a = p.answers[S.qi];
+    const msg = {t:'state', phase:S.phase, qi:S.qi, total:QUESTIONS.length, name:p.name, score:p.score, rank, n:rk.length,
+      left: S.phase==='question' ? Math.max(0, LIMIT*1000-(Date.now()-S.qStart)) : 0,
+      picked: a ? a.c : null, pts: a ? a.pts : 0,
+      scen: (S.phase==='question'||S.phase==='reveal') && q ? {org:q.org, text:q.text} : null,
+      ans: S.phase==='reveal' ? q.ans : null};
+    try{ p.conn.send(msg); }catch(_){}
+  }
+  const broadcast = () => S.players.forEach(send);
+  function updateAnswered(){ const el=$('#answered'); if(el) el.textContent = `${answeredCount()} / ${connectedCount()} answered`; const c=$('#pcount'); if(c) c.textContent=connectedCount(); }
+
+  function render(){
+    if (S.phase==='lobby'){
+      const url = keepParams({join:S.code});
+      const names = [...S.players.values()].filter(p=>p.conn&&p.conn.open).map(p=>{ const fresh=!S.seen.has(p.pid); S.seen.add(p.pid); return `<span class="chip" style="${fresh?'':'animation:none'}">${esc(p.name)}</span>`; }).join('');
+      app.innerHTML = `<div class="lobby">
+        <div class="card"><p class="sub" style="margin:0">Join on your phone</p>
+          <p style="margin:.2em 0">Scan the QR code, or go to<br><span class="url">${esc(baseUrl())}</span><br>type your name · room code:</p>
+          <div class="code" id="code">${S.code}</div></div>
+        <div class="card" style="display:grid;justify-items:center;gap:10px"><div id="qr"></div></div>
+      </div>
+      <div class="card" style="margin-top:20px"><div class="row" style="justify-content:space-between">
+        <div><span class="count" id="pcount">${connectedCount()}</span> <span class="sub">players joined</span></div>
+        <button class="btn red" id="start" ${connectedCount()?'':'disabled'}>Start game ▶</button></div>
+        <div class="chips">${names || '<span class="sub">Waiting for players…</span>'}</div></div>`;
+      if (window.qrcode){ const qr = qrcode(0,'M'); qr.addData(url); qr.make(); $('#qr').innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true}); }
+      else $('#qr').innerHTML = '<p class="sub">QR code unavailable – use the link and room code.</p>';
+      $('#start').onclick = () => nextQuestion();
+      return;
+    }
+    const q = QUESTIONS[S.qi];
+    if (S.phase==='question'){
+      app.innerHTML = `<div class="card"><div class="qtop"><span class="pill">Round ${S.qi+1} / ${QUESTIONS.length}</span>
+        <span class="answered" id="answered"></span><span class="tleft" id="tleft">${LIMIT}</span></div>
+        <div class="timer"><i id="bar"></i></div>
+        <div class="scen"><b>${esc(q.org)}</b><br>${esc(q.text)}</div>
+        <div class="opts">${optTiles(q)}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn alt" id="skip">End question now</button></div></div>`;
+      $('#skip').onclick = reveal; updateAnswered();
+      const bar = $('#bar'), tl=$('#tleft');
+      clearInterval(S.timer);
+      S.timer = setInterval(()=>{
+        const left = Math.max(0, LIMIT*1000-(Date.now()-S.qStart));
+        bar.style.transform = `scaleX(${left/(LIMIT*1000)})`; tl.textContent = Math.ceil(left/1000);
+        if (left<=0){ clearInterval(S.timer); reveal(); }
+      }, 100);
+      return;
+    }
+    if (S.phase==='reveal'){
+      app.innerHTML = `<div class="card"><div class="qtop"><span class="pill">Round ${S.qi+1} / ${QUESTIONS.length}</span>
+        <span class="answered">${answeredCount()} answered</span></div>
+        <div class="scen"><b>${esc(q.org)}</b><br>${esc(q.text)}</div>
+        <div class="opts">${optTiles(q, S.counts, true)}</div>
+        <div class="why"><div class="ans">Answer: ${OPTS[q.ans][0]} – ${OPTS[q.ans][1]}</div>${q.why.map(w=>`<div>${esc(w)}</div>`).join('')}<div class="debate">${esc(q.debate)}</div></div>
+        ${controls()}</div>`;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{ const t=S.counts.reduce((a,b)=>a+b,0); document.querySelectorAll('.opt .bar').forEach((b,i)=>b.style.width=(t?S.counts[i]/t*100:0)+'%'); }));
+      bindControls(); return;
+    }
+    if (S.phase==='leaderboard'){
+      const top = ranking().slice(0,5);
+      app.innerHTML = `<div class="card"><h2>Leaderboard after Round ${S.qi+1} of ${QUESTIONS.length}</h2>
+        <ol class="lb">${top.map((p,i)=>`<li style="animation-delay:${(4-i)*.12}s"><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}</span><span class="sc">${p.score}</span></li>`).join('')}</ol>
+        ${controls()}</div>`;
+      bindControls(); return;
+    }
+    if (S.phase==='end'){
+      const rk = ranking(); const [p1,p2,p3] = rk;
+      const pod = (p,h,place) => p ? `<div class="pod"><div class="who">${esc(p.name)}<br><span class="sub">${p.score}</span></div><div class="blk" style="height:${h}px">${place}</div></div>` : '';
+      app.innerHTML = `<div class="card"><h1 style="text-align:center">Final results</h1>
+        <div class="podium">${pod(p2,120,2)}${pod(p1,170,1)}${pod(p3,90,3)}</div>
+        <details><summary>Full ranking (${rk.length} players)</summary><ol class="lb">${rk.map((p,i)=>`<li><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}</span><span class="sc">${p.score}</span></li>`).join('')}</ol></details>
+        <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn alt" id="copy">Copy results</button></div></div>`;
+      $('#copy').onclick = async () => {
+        const txt = 'Rank\tName\tScore\t' + QUESTIONS.map((_,i)=>'R'+(i+1)).join('\t') + '\n' +
+          rk.map((p,i)=>[i+1,p.name,p.score,...QUESTIONS.map((_,k)=>p.answers[k]? OPTS[p.answers[k].c][0] : '-')].join('\t')).join('\n');
+        try{ await navigator.clipboard.writeText(txt); $('#copy').textContent='Copied – paste into Excel'; }catch(_){ $('#copy').textContent='Copy failed'; }
+      };
+    }
+  }
+  // auto-advance: reveal -> leaderboard -> next question, with Pause / Skip
+  const auto = {fn:null, until:0, left:0, paused:false, iv:null};
+  function schedule(sec, fn){ clearInterval(auto.iv); auto.fn=fn; auto.paused=false; auto.until=Date.now()+sec*1000;
+    auto.iv=setInterval(tickAuto, 200); tickAuto(); }
+  function tickAuto(){
+    const el=$('#autoLbl'), pb=$('#pauseBtn');
+    if (auto.paused){ if(el) el.textContent='Paused'; if(pb) pb.textContent='▶ Resume'; return; }
+    const left=Math.max(0, auto.until-Date.now());
+    if (el) el.textContent='Next in '+Math.ceil(left/1000)+'s'; if(pb) pb.textContent='⏸ Pause';
+    if (left<=0){ clearInterval(auto.iv); const f=auto.fn; auto.fn=null; if(f) f(); }
+  }
+  function togglePause(){ if(!auto.fn) return;
+    if (auto.paused){ auto.paused=false; auto.until=Date.now()+auto.left; } else { auto.paused=true; auto.left=Math.max(0,auto.until-Date.now()); }
+    tickAuto(); }
+  function skip(){ if(!auto.fn) return; clearInterval(auto.iv); const f=auto.fn; auto.fn=null; f(); }
+  const controls = () => `<div class="row" style="justify-content:flex-end;margin-top:16px"><span class="sub" id="autoLbl"></span>
+    <button class="btn alt" id="pauseBtn">⏸ Pause</button><button class="btn" id="skipBtn">Skip ▶</button></div>`;
+  function bindControls(){ const p=$('#pauseBtn'), k=$('#skipBtn'); if(p) p.onclick=togglePause; if(k) k.onclick=skip; tickAuto(); }
+  function nextQuestion(){ S.qi++; S.phase='question'; S.counts=[0,0,0,0]; S.qStart=Date.now(); render(); broadcast(); }
+  function reveal(){ if (S.phase!=='question') return; clearInterval(S.timer); S.phase='reveal'; schedule(REVEAL_S, leaderboard); render(); broadcast(); }
+  function leaderboard(){ S.phase='leaderboard'; schedule(BOARD_S, () => S.qi+1<QUESTIONS.length ? nextQuestion() : finish()); render(); broadcast(); }
+  function finish(){ S.phase='end'; render(); broadcast(); }
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName==='INPUT' || !(e.key===' '||e.key==='Enter'||e.key==='ArrowRight')) return;
+    const b = $('#start:not([disabled])') || $('#skip') || $('#skipBtn'); if (b){ e.preventDefault(); b.click(); }
+  });
+  window.addEventListener('beforeunload', e => { if (S.phase!=='lobby' && S.phase!=='end'){ e.preventDefault(); e.returnValue=''; } });
+  open();
+}
+
+// =====================================================================
+// PLAYER
+// =====================================================================
+function player(code){
+  document.body.className='player'; $('#ttl').textContent='BUS102 Game';
+  let pid; try{ pid = localStorage.getItem('bus102pid'); }catch(_){}
+  if (!pid){ pid = Math.random().toString(36).slice(2)+Date.now().toString(36); try{ localStorage.setItem('bus102pid', pid); }catch(_){} }
+  let savedName=''; try{ savedName = localStorage.getItem('bus102name')||''; }catch(_){}
+  const P = {peer:null, conn:null, code, name:savedName, st:null, retry:null, localPick:null};
+  app.innerHTML = `<div class="card join"><h2>Join the game</h2>
+    <label for="rc">Room code</label><input id="rc" maxlength="6" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="e.g. TL02">
+    <label for="nm">Your name</label><input id="nm" maxlength="20" autocomplete="name" value="${esc(savedName)}" placeholder="e.g. Tan Wei Ling">
+    <button class="btn red" id="go" style="width:100%">Join ▶</button><p class="status" id="js"></p></div>
+    <p class="status"><a href="${esc(keepParams({host:'1', room:code||DEFAULT_ROOM}))}">Instructor? Open the host screen</a></p>`;
+  $('#go').onclick = () => {
+    const c = $('#rc').value.toUpperCase().replace(/[^A-Z0-9]/g,''), n = $('#nm').value.trim();
+    if (c.length<2) { $('#js').textContent='Please enter the room code shown on the screen (e.g. TL02).'; return; }
+    if (!n) { $('#js').textContent='Please enter your name.'; return; }
+    P.code=c; P.name=n; try{ localStorage.setItem('bus102name', n); }catch(_){}
+    $('#go').disabled=true; $('#js').textContent='Connecting…'; connect();
+  };
+  function connect(){
+    if (!P.peer || P.peer.destroyed){
+      P.peer = new Peer(peerOptions());
+      P.peer.on('open', dial);
+      P.peer.on('error', e => {
+        if (e.type==='peer-unavailable'){ status('Room '+P.code+' not found. Check the code on the screen.', true); }
+        else status('Connection problem ('+e.type+'). Retrying…');
+        schedule();
+      });
+      P.peer.on('disconnected', () => { try{ P.peer.reconnect(); }catch(_){} });
+    } else dial();
+  }
+  function dial(){
+    const conn = P.peer.connect(PREFIX+P.code.toLowerCase(), {reliable:true});
+    P.conn = conn;
+    const t = setTimeout(()=>{ if(!conn.open){ status('Still connecting… if this takes long, switch to mobile data.'); } }, 8000);
+    conn.on('open', () => { clearTimeout(t); clearTimeout(P.retry); conn.send({t:'join', pid, name:P.name}); });
+    conn.on('data', d => { if (d && d.t==='state'){ P.st=d; draw(); } });
+    conn.on('close', () => { status('Disconnected – reconnecting…'); schedule(); });
+  }
+  function schedule(){ clearTimeout(P.retry); P.retry = setTimeout(()=>{ if(!P.conn || !P.conn.open) connect(); }, 3000); }
+  function status(m, stop){
+    const el = $('#js') || $('#ps'); if (el) el.textContent = m;
+    if (stop){ const g=$('#go'); if(g) g.disabled=false; clearTimeout(P.retry); P.retry=null; }
+  }
+  function draw(){
+    const s = P.st; $('#hdr').textContent = `${s.name} · ${s.score} pts`;
+    let body='';
+    if (s.phase==='lobby') body = `<div class="big ok">You’re in!</div><p style="text-align:center">Look at the classroom screen.<br>The game starts soon.</p>`;
+    if (s.phase==='question'){
+      const picked = s.picked!==null ? s.picked : (P.localPick && P.localPick.qi===s.qi ? P.localPick.c : null);
+      body = `<p><span class="pill">Round ${s.qi+1} / ${s.total}</span></p>
+        <div class="pscen"><b>${esc(s.scen.org)}</b> – ${esc(s.scen.text)}</div>
+        <div class="pbtns">${OPTS.map(([L,lab],i)=>`<button class="${L} ${picked===i?'picked':''}" data-i="${i}" ${picked!==null?'disabled':''}><span class="L">${L}</span>${lab}</button>`).join('')}</div>
+        <p class="status">${picked!==null ? 'Answer locked in – wait for the reveal.' : 'Faster correct answers earn more points.'}</p>`;
+    }
+    if (s.phase==='reveal'){
+      const ok = s.picked===s.ans;
+      body = s.picked===null ? `<div class="big no">Time’s up!</div><p style="text-align:center">Answer: <b>${OPTS[s.ans][0]} – ${OPTS[s.ans][1]}</b></p>`
+        : ok ? `<div class="big ok">Correct! +${s.pts}</div>`
+             : `<div class="big no">Not quite</div><p style="text-align:center">Answer: <b>${OPTS[s.ans][0]} – ${OPTS[s.ans][1]}</b></p>`;
+      body += `<p style="text-align:center">You are <b>#${s.rank}</b> of ${s.n} · ${s.score} pts</p><p style="text-align:center" class="sub">Be ready to explain your answer!</p>`;
+    }
+    if (s.phase==='leaderboard') body = `<div class="big">#${s.rank} of ${s.n}</div><p style="text-align:center">${s.score} points · look at the screen</p>`;
+    if (s.phase==='end') body = `<div class="big ${s.rank<=3?'ok':''}">Final: #${s.rank} of ${s.n}</div><p style="text-align:center">${s.score} points. Well played!</p>`;
+    app.innerHTML = `<div class="card">${body}<p class="status" id="ps"></p></div>`;
+    document.querySelectorAll('.pbtns button').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; P.localPick = {qi:s.qi, c:i};
+      try{ P.conn.send({t:'answer', pid, q:s.qi, c:i}); }catch(_){}
+      document.querySelectorAll('.pbtns button').forEach(x=>{ x.disabled=true; if(+x.dataset.i===i) x.classList.add('picked'); });
+      const st=document.querySelector('.player .status'); if(st) st.textContent='Answer locked in – wait for the reveal.';
+    });
+    if (s.phase!=='question') P.localPick=null;
+  }
+  if (code && savedName) { /* returning student with saved name: one tap to join */ $('#nm').focus(); }
+}
+
+// ---------------- route ----------------
+const cleanCode = c => String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+if (params.has('host')) host(cleanCode(params.get('room')) || DEFAULT_ROOM);
+else player(cleanCode(params.get('join')) || DEFAULT_ROOM);
+}
+</script>
+</body>
+</html>
